@@ -5,7 +5,7 @@ Handles Whisper transcription and pronunciation scoring.
 
 import os
 import re
-import tempfile
+import shutil
 import logging
 import numpy as np
 from difflib import SequenceMatcher
@@ -36,11 +36,22 @@ def normalize_text(text: str) -> str:
     return text
 
 
+def _ensure_ffmpeg_in_path():
+    """Ensure ffmpeg is discoverable on PATH (handles default Windows install)."""
+    if shutil.which("ffmpeg"):
+        return
+    default_ffmpeg_dir = r"C:\ffmpeg\bin"
+    if os.path.isfile(os.path.join(default_ffmpeg_dir, "ffmpeg.exe")):
+        os.environ["PATH"] = os.environ.get("PATH", "") + os.pathsep + default_ffmpeg_dir
+        logger.info(f"Added {default_ffmpeg_dir} to PATH for ffmpeg.")
+
+
 def transcribe_audio(audio_path: str) -> dict:
     """
     Transcribe an audio file using OpenAI Whisper.
     Returns a dict with 'text' and 'segments'.
     """
+    _ensure_ffmpeg_in_path()
     model = get_whisper_model()
     result = model.transcribe(audio_path, language="en", fp16=False)
     return {

@@ -395,7 +395,8 @@ function renderTrend(scores) {
 
 /* ── APP.JS INTEGRATION — call after displayResults ─────────────────────── */
 window.pfAwardAfterAttempt = function(score, wordDiff) {
-  if (window.PF) window.PF.awardXP(score, wordDiff);
+  if (window.PF) return window.PF.awardXP(score, wordDiff);
+  return null;
 };
 
 /* ── showToast fallback ──────────────────────────────────────────────────── */

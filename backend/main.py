@@ -4,9 +4,9 @@ FastAPI backend: audio upload, transcription, scoring, feedback.
 """
 
 import os
+import sys
 import uuid
 import logging
-import tempfile
 import shutil
 from pathlib import Path
 from contextlib import asynccontextmanager
@@ -17,7 +17,11 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 
-load_dotenv()
+BASE_DIR = Path(__file__).resolve().parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+load_dotenv(BASE_DIR / ".env")
 
 # ── Logging ───────────────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -60,7 +64,7 @@ app.add_middleware(
 )
 
 # ── Uploads temp dir ──────────────────────────────────────────────────────────
-UPLOAD_DIR = Path("uploads")
+UPLOAD_DIR = BASE_DIR / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)
 
 
@@ -103,15 +107,12 @@ async def record_audio(
     if not session_id:
         session_id = str(uuid.uuid4())
 
-    # Validate content type
-    allowed = {"audio/wav", "audio/webm", "audio/ogg", "audio/mpeg", "audio/mp4",
-               "audio/x-wav", "audio/wave", "application/octet-stream"}
     ct = (audio.content_type or "").lower()
-
     suffix = ".webm"
     if "wav" in ct:     suffix = ".wav"
     elif "mp4" in ct:   suffix = ".mp4"
     elif "ogg" in ct:   suffix = ".ogg"
+    elif "mpeg" in ct or "mp3" in ct: suffix = ".mp3"
 
     save_path = UPLOAD_DIR / f"{session_id}{suffix}"
     with open(save_path, "wb") as f:

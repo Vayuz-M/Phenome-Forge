@@ -1,24 +1,16 @@
-# Phoneme Forge — Backend Dependencies
+# Phoneme Forge — backend dependencies
 # Install with: pip install -r requirements.txt
 
 # Web framework
-fastapi==0.111.0
-uvicorn[standard]==0.30.1
-python-multipart==0.0.9
-
-# Environment variables
-python-dotenv==1.0.1
+fastapi==0.168.4
+uvicorn[standard]==0.58.0
+python-multipart==0.0.37
+slowapi==0.1.10
+python-dotenv==1.2.4
 
 # AI / ML
-groq==0.9.0
-openai-whisper==20231117
-
-# PyTorch CPU build — works on all platforms without CUDA
-# GPU users: pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu118
-torch==2.3.0
-torchaudio==2.3.0
-
-# Numerical (Whisper dependency)
-numpy==1.26.4
-
-# NOTE: difflib, re, os, uuid, logging, shutil, pathlib are Python stdlib — no install needed
+groq==1.7.0
+openai-whisper==20250625
+# CPU-only machines can save several GB by installing torch first with:
+#   pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
+torch==2.16.0

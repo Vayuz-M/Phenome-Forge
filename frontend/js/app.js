@@ -34,6 +34,14 @@ const waveCanvas      = () => document.getElementById('waveformCanvas');
 const scorePanel      = () => document.getElementById('scorePanel');
 const analyzingOverlay = () => document.getElementById('analyzingOverlay');
 
+/* ── ESCAPING ────────────────────────────────────────────────────────────── */
+// Custom sentences, transcripts and AI feedback are untrusted text.
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+
 /* ── INIT ─────────────────────────────────────────────────────────────────── */
 document.addEventListener('DOMContentLoaded', () => {
   loadSentences();
@@ -60,10 +68,15 @@ async function loadSentences() {
 
 function renderSentences(sentences) {
   const list = document.getElementById('sentenceList');
-  list.innerHTML = sentences.map((s, i) => `
-    <div class="sentence-item" id="sent-${i}" onclick="selectSentence('${s.replace(/'/g,"\\'")}', ${i})">
-      ${s}
-    </div>`).join('');
+  list.innerHTML = '';
+  sentences.forEach((s, i) => {
+    const item = document.createElement('div');
+    item.className   = 'sentence-item';
+    item.id          = `sent-${i}`;
+    item.textContent = s;
+    item.addEventListener('click', () => selectSentence(s, i));
+    list.appendChild(item);
+  });
 }
 
 function selectSentence(text, idx) {
@@ -175,11 +188,11 @@ window.startRecording = async function () {
   sourceNode.connect(analyserNode);
 
   // MediaRecorder
-  const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-    ? 'audio/webm;codecs=opus'
-    : MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/ogg';
+  // Safari records audio/mp4; if nothing matches, let the browser choose.
+  const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg']
+    .find(t => MediaRecorder.isTypeSupported(t));
 
-  mediaRecorder = new MediaRecorder(recordingStream, { mimeType });
+  mediaRecorder = new MediaRecorder(recordingStream, mimeType ? { mimeType } : {});
   audioChunks   = [];
   mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
   mediaRecorder.onstop = uploadAudio;
@@ -227,6 +240,7 @@ window.stopRecording = function () {
 async function uploadAudio() {
   if (audioChunks.length === 0) {
     showToast('No audio recorded. Please try again.', 'error');
+    statusText().textContent = 'Ready — press record to try again';
     return;
   }
 
@@ -321,7 +335,7 @@ function displayResults(data) {
   const diffEl = document.getElementById('wordDiff');
   if (word_diff && word_diff.length > 0) {
     diffEl.innerHTML = word_diff.map(w => `
-      <span class="word-chip chip-${w.status}">${w.word}</span>`).join('');
+      <span class="word-chip chip-${w.status}">${escapeHtml(w.word)}</span>`).join('');
   } else {
     diffEl.innerHTML = '<span style="font-size:0.8rem;color:var(--text-4);font-family:\'JetBrains Mono\',monospace;">— word analysis unavailable —</span>';
   }
@@ -352,7 +366,7 @@ function displayResults(data) {
 
 function formatFeedback(text) {
   // Highlight sections
-  return text
+  return escapeHtml(text)
     .replace(/SUMMARY:/g,     '<strong style="color:var(--amber);">SUMMARY:</strong>')
     .replace(/STRENGTHS:/g,   '<strong style="color:var(--green);">STRENGTHS:</strong>')
     .replace(/IMPROVEMENTS:/g,'<strong style="color:var(--amber);">IMPROVEMENTS:</strong>')
@@ -400,7 +414,7 @@ function addToHistory(data) {
   list.innerHTML = history.slice(0, 6).map(h => `
     <div class="history-item">
       <div class="history-score">${h.score}/100 <span style="color:var(--text-4);font-size:0.7rem;">— ${h.ts}</span></div>
-      <div class="history-text">${h.sentence.slice(0, 48)}${h.sentence.length > 48 ? '…' : ''}</div>
+      <div class="history-text">${escapeHtml(h.sentence.slice(0, 48))}${h.sentence.length > 48 ? '…' : ''}</div>
     </div>`).join('');
 
   // Update stats
@@ -453,7 +467,7 @@ function renderPhonemePanel(wordDiff, spokenText, reference) {
 
     const phonemeHTML = ph.units.map(u => `
       <div class="phoneme-unit ${u.quality === 'ok' ? 'ph-ok' : u.quality === 'warn' ? 'ph-warn' : 'ph-bad'}">
-        <span class="ph-text">${u.sound}</span>
+        <span class="ph-text">${escapeHtml(u.sound)}</span>
         <span class="ph-status">${u.quality === 'ok' ? '✓' : u.quality === 'warn' ? '~' : '✗'}</span>
       </div>`).join('');
 
@@ -465,7 +479,7 @@ function renderPhonemePanel(wordDiff, spokenText, reference) {
     return `
       <div class="phoneme-word-block ${blockClass}">
         <div class="phoneme-word-header">
-          <span class="phoneme-word-text">${word}</span>
+          <span class="phoneme-word-text">${escapeHtml(word)}</span>
           <span class="phoneme-status-badge ${badgeClass}">${statusLabel}</span>
         </div>
         <div class="phoneme-breakdown">${phonemeHTML}</div>
@@ -514,15 +528,6 @@ function syllabize(word) {
 function showAnalyzing(show) {
   analyzingOverlay().classList.toggle('show', show);
 }
-
-const steps = [
-  'Uploading audio…',
-  'Transcribing speech with Whisper…',
-  'Calculating pronunciation score…',
-  'Comparing phonetic patterns…',
-  'Generating AI coaching feedback…',
-];
-let stepIndex = 0;
 
 function setAnalyzingStep(msg) {
   document.getElementById('analyzingStep').textContent = msg;

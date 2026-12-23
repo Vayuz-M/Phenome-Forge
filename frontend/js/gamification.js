@@ -47,7 +47,7 @@ const STORE_KEY = 'pf_gamification';
 /* ── STATE ────────────────────────────────────────────────────────────────── */
 function loadState() {
   try {
-    return JSON.parse(localStorage.getItem(STORE_KEY)) || defaultState();
+    return { ...defaultState(), ...JSON.parse(localStorage.getItem(STORE_KEY)) };
   } catch { return defaultState(); }
 }
 
@@ -73,6 +73,18 @@ function getWeekStart() {
   return d.toISOString();
 }
 
+/* A streak survives only if the last practice was today or yesterday */
+function currentStreak(state) {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const alive = [new Date().toDateString(), yesterday.toDateString()];
+  return alive.includes(state.lastPracticeDate) ? state.streak : 0;
+}
+
+function currentWeekXP(state) {
+  return state.weekStart === getWeekStart() ? state.weekXP : 0;
+}
+
 /* ── PUBLIC API ──────────────────────────────────────────────────────────── */
 window.PF = {
 
@@ -83,8 +95,7 @@ window.PF = {
 
     // Update streak
     if (state.lastPracticeDate !== today) {
-      const yesterday = new Date(Date.now() - 86400000).toDateString();
-      state.streak = state.lastPracticeDate === yesterday ? state.streak + 1 : 1;
+      state.streak = currentStreak(state) + 1;
       state.lastPracticeDate = today;
     }
 
@@ -137,11 +148,14 @@ window.PF = {
     return { earned, newLevel, leveled: newLevel > oldLevel };
   },
 
-  getStats() { return loadState(); },
+  getStats() {
+    const state = loadState();
+    return { ...state, streak: currentStreak(state), weekXP: currentWeekXP(state) };
+  },
 
   getLevel()  { return loadState().level; },
   getXP()     { return loadState().xp; },
-  getStreak() { return loadState().streak; },
+  getStreak() { return currentStreak(loadState()); },
 };
 
 /* ── LEVEL CALC ──────────────────────────────────────────────────────────── */
@@ -243,14 +257,15 @@ window.initDashboard = function() {
   }
 
   // Streak
-  document.getElementById('dashStreak').textContent = state.streak;
-  renderStreakDots(state.streak);
+  const streak = currentStreak(state);
+  document.getElementById('dashStreak').textContent = streak;
+  renderStreakDots(streak);
 
   // Stats
   document.getElementById('statAccuracy').textContent  = state.avgAccuracy ? state.avgAccuracy + '%' : '—';
   document.getElementById('statAttempts').textContent  = state.totalAttempts;
   document.getElementById('statBest').textContent      = state.bestScore || '—';
-  document.getElementById('statWeekXP').textContent    = state.weekXP;
+  document.getElementById('statWeekXP').textContent    = currentWeekXP(state);
 
   // Lesson track
   renderLessonTrack(ld.level);
@@ -271,11 +286,14 @@ window.initDashboard = function() {
 function renderStreakDots(streak) {
   const el = document.getElementById('streakDots');
   if (!el) return;
-  const days = ['M','T','W','T','F','S','S'];
-  const today = new Date().getDay(); // 0=Sun
+  // Last seven days, ending on the most recent practice day
+  const names  = ['S','M','T','W','T','F','S'];
+  const end    = new Date(loadState().lastPracticeDate || Date.now()).getDay();
   const filled = Math.min(streak, 7);
-  el.innerHTML = days.map((d, i) => `
-    <div class="streak-dot ${i < filled ? 'filled' : ''}" title="${d}">${d}</div>`).join('');
+  el.innerHTML = Array.from({ length: 7 }, (_, i) => {
+    const d = names[(end + 1 + i) % 7];
+    return `<div class="streak-dot ${i >= 7 - filled ? 'filled' : ''}" title="${d}">${d}</div>`;
+  }).join('');
 }
 
 function renderLessonTrack(userLevel) {
@@ -300,7 +318,7 @@ function renderWeakWords(weakWords) {
   const max = sorted[0][1];
   el.innerHTML = sorted.map(([word, count]) => `
     <div class="weak-word-row">
-      <span class="weak-word-text">${word}</span>
+      <span class="weak-word-text">${word.replace(/[&<>"]/g, '')}</span>
       <div class="weak-word-bar-wrap">
         <div class="weak-word-bar" style="width:${Math.round(count/max*100)}%"></div>
       </div>

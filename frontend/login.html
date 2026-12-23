@@ -123,6 +123,10 @@ import {
 const SESSION_KEY = "vs_user";
 const provider    = new GoogleAuthProvider();
  
+/* Set while a form is submitting, so the listener below does not navigate away
+   before the new user's display name has been saved. */
+let submitting = false;
+ 
 /* Handle redirect result first (called after Google sends user back) */
 (async () => {
   document.getElementById("redirectState").style.display = "none";
@@ -141,7 +145,7 @@ const provider    = new GoogleAuthProvider();
  
 /* If already signed in skip straight to dashboard */
 onAuthStateChanged(auth, user => {
-  if (user) {
+  if (user && !submitting) {
     saveSession(user);
     window.location.href = "dashboard.html";
   }
@@ -200,10 +204,12 @@ window.handleLogin = async function() {
   const btn = document.getElementById("loginBtn");
   btn.disabled = true;
   document.getElementById("loginBtnText").textContent = "Signing in…";
+  submitting = true;
   try {
     const cred = await signInWithEmailAndPassword(auth, email, pass);
     showSuccess(saveSession(cred.user).name);
   } catch (e) {
+    submitting = false;
     showError(friendlyError(e));
     btn.disabled = false;
     document.getElementById("loginBtnText").textContent = "Sign In";
@@ -221,11 +227,13 @@ window.handleRegister = async function() {
   const btn = document.getElementById("registerBtn");
   btn.disabled = true;
   document.getElementById("registerBtnText").textContent = "Creating account…";
+  submitting = true;
   try {
     const cred = await createUserWithEmailAndPassword(auth, email, pass);
     await updateProfile(cred.user, { displayName: name });
     showSuccess(saveSession({ ...cred.user, displayName: name }).name);
   } catch (e) {
+    submitting = false;
     showError(friendlyError(e));
     btn.disabled = false;
     document.getElementById("registerBtnText").textContent = "Create Account";

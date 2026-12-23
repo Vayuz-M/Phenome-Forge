@@ -1,6 +1,6 @@
 # 🎙 Phoneme Forge — AI Pronunciation Coach
 
-A full-stack web application for live pronunciation scoring. Speak into your microphone, get an instant AI score and detailed coaching feedback powered by OpenAI Whisper and Groq LLaMA-3.
+A full-stack web application for live pronunciation scoring. Speak into your microphone, get an instant AI score and detailed coaching feedback powered by OpenAI Whisper and Groq LLM.
 
 ---
 
@@ -10,7 +10,7 @@ A full-stack web application for live pronunciation scoring. Speak into your mic
 - **Whisper Transcription** — OpenAI Whisper converts your speech to text accurately
 - **Multi-Dimensional Scoring** — Accuracy (55%), Fluency (25%), Completeness (20%)
 - **Word-Level Diff** — See exactly which words you nailed, missed, or substituted
-- **AI Coach Feedback** — Groq LLaMA-3 generates personalised tips and improvements
+- **AI Coach Feedback** — Groq LLM generates personalised tips and improvements
 - **Firebase Auth** — Sign in with email/password or Google
 - **Glowing Cursor Trail** — Custom amber cursor with particle sparks
 - **Anti-Gravity Mode** — Google Gravity-inspired physics with draggable elements
@@ -29,7 +29,8 @@ phoneme-forge/
 │   ├── pronunciation_service.py # Whisper transcription + scoring
 │   ├── feedback_generator.py    # Groq LLM + rule-based fallback
 │   ├── requirements.txt
-│   └── .env                     # Your API keys go here
+│   ├── tests/                   # API tests (pytest)
+│   └── .env.example             # Copy to .env and add your keys
 │
 └── frontend/
     ├── index.html               # Landing page (Three.js hero)
@@ -73,22 +74,25 @@ cd backend
 pip install -r requirements.txt
 ```
 
-> **Note on PyTorch**: If `pip install -r requirements.txt` fails for torch, install it separately:
+> **Note on PyTorch**: The default Linux build includes CUDA and is several GB. On a CPU-only machine, install the smaller build first:
 > ```bash
-> pip install torch --index-url https://download.pytorch.org/whl/cpu
-> pip install openai-whisper torchaudio
+> pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
+> pip install -r requirements.txt
 > ```
 
 ### 4. Configure API keys
 
-Edit `backend/.env`:
+You also need [ffmpeg](https://ffmpeg.org/download.html) on your PATH, which Whisper uses to decode audio.
+
+Copy `backend/.env.example` to `backend/.env` and edit it:
 
 ```env
 GROQ_API_KEY=your_groq_api_key_here
+GROQ_MODEL=openai/gpt-oss-20b
 WHISPER_MODEL=base
 ```
 
-Get your free Groq API key at: https://console.groq.com
+Get your free Groq API key at: https://console.groq.com. Without a key the app uses rule-based feedback.
 
 **Whisper model options** (tradeoff: speed vs accuracy):
 - `tiny`   — fastest, least accurate
@@ -116,6 +120,30 @@ python -m uvicorn backend.main:app --reload
 ```
 
 Server starts at: **http://127.0.0.1:8000**
+
+---
+
+### 7. Run the tests
+
+```bash
+pip install -r backend/requirements-dev.txt
+python -m pytest backend/tests
+```
+
+---
+
+## 🐳 Deployment
+
+```bash
+docker build -t phoneme-forge .
+docker run -p 8000:8000 --env-file backend/.env -v whisper-cache:/srv/backend/whisper_cache phoneme-forge
+```
+
+- **Use HTTPS.** Browsers only allow microphone access on `https://` or `localhost`.
+- **Run one worker.** Sessions are held in memory, so they are lost on restart and not shared between processes.
+- **Behind a reverse proxy**, set `FORWARDED_ALLOW_IPS` to the proxy's address. Otherwise every visitor shares one rate limit.
+- **Add your domain** under Firebase Console → Authentication → Settings → Authorized domains.
+- Recordings are deleted as soon as they are transcribed.
 
 ---
 
@@ -204,15 +232,14 @@ WHISPER_MODEL=tiny
 
 | Package | Version | Purpose |
 |---------|---------|---------|
-| `fastapi` | 0.111.0 | Web framework |
-| `uvicorn` | 0.30.1 | ASGI server |
-| `openai-whisper` | 20231117 | Speech-to-text |
-| `torch` | 2.3.0 | PyTorch (Whisper dependency) |
-| `groq` | 0.9.0 | LLaMA-3 AI feedback |
-| `librosa` | 0.10.2 | Audio processing |
-| `jiwer` | 3.0.4 | Speech similarity metrics |
-| `python-dotenv` | 1.0.1 | Environment variables |
-| `python-multipart` | 0.0.9 | File upload handling |
+| `fastapi` | 0.168.4 | Web framework |
+| `uvicorn` | 0.58.0 | ASGI server |
+| `openai-whisper` | 20250625 | Speech-to-text |
+| `torch` | 2.16.0 | PyTorch (Whisper dependency) |
+| `groq` | 1.7.0 | LLM feedback |
+| `slowapi` | 0.1.10 | Rate limiting |
+| `python-dotenv` | 1.2.4 | Environment variables |
+| `python-multipart` | 0.0.37 | File upload handling |
 
 **Frontend CDNs** (no npm needed):
 - Three.js r128 — hero particle animation

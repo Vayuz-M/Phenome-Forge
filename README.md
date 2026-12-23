@@ -74,15 +74,7 @@ cd backend
 pip install -r requirements.txt
 ```
 
-> **Note on PyTorch**: The default Linux build includes CUDA and is several GB. On a CPU-only machine, install the smaller build first:
-> ```bash
-> pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
-> pip install -r requirements.txt
-> ```
-
 ### 4. Configure API keys
-
-You also need [ffmpeg](https://ffmpeg.org/download.html) on your PATH, which Whisper uses to decode audio.
 
 Copy `backend/.env.example` to `backend/.env` and edit it:
 
@@ -136,8 +128,10 @@ python -m pytest backend/tests
 
 ```bash
 docker build -t phoneme-forge .
-docker run -p 8000:8000 --env-file backend/.env -v whisper-cache:/srv/backend/whisper_cache phoneme-forge
+docker run -p 8000:8000 --env-file backend/.env phoneme-forge
 ```
+
+The image includes the `base` model; add `--build-arg WHISPER_MODEL=tiny` for another one. `tiny` needs about 350 MB of memory and `base` about 500 MB.
 
 - **Use HTTPS.** Browsers only allow microphone access on `https://` or `localhost`.
 - **Run one worker.** Sessions are held in memory, so they are lost on restart and not shared between processes.
@@ -234,8 +228,7 @@ WHISPER_MODEL=tiny
 |---------|---------|---------|
 | `fastapi` | 0.168.4 | Web framework |
 | `uvicorn` | 0.58.0 | ASGI server |
-| `openai-whisper` | 20250625 | Speech-to-text |
-| `torch` | 2.16.0 | PyTorch (Whisper dependency) |
+| `faster-whisper` | 1.2.1 | Speech-to-text (Whisper) |
 | `groq` | 1.7.0 | LLM feedback |
 | `slowapi` | 0.1.10 | Rate limiting |
 | `python-dotenv` | 1.2.4 | Environment variables |

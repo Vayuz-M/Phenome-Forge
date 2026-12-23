@@ -5,7 +5,6 @@ Handles Whisper transcription and pronunciation scoring.
 
 import os
 import re
-import shutil
 import logging
 import threading
 from difflib import SequenceMatcher
@@ -20,12 +19,14 @@ _whisper_lock = threading.Lock()
 def get_whisper_model():
     global _whisper_model
     if _whisper_model is None:
-        import whisper
+        from faster_whisper import WhisperModel
         model_name = os.getenv("WHISPER_MODEL", "base")
         cache_dir = os.getenv("WHISPER_CACHE", os.path.join(os.path.dirname(__file__), "whisper_cache"))
         os.makedirs(cache_dir, exist_ok=True)
         logger.info(f"Loading Whisper model: {model_name} (cache: {cache_dir})")
-        _whisper_model = whisper.load_model(model_name, download_root=cache_dir)
+        _whisper_model = WhisperModel(
+            model_name, device="cpu", compute_type="int8", download_root=cache_dir
+        )
         logger.info("Whisper model loaded.")
     return _whisper_model
 
@@ -38,29 +39,20 @@ def normalize_text(text: str) -> str:
     return text
 
 
-def _ensure_ffmpeg_in_path():
-    """Ensure ffmpeg is discoverable on PATH (handles default Windows install)."""
-    if shutil.which("ffmpeg"):
-        return
-    default_ffmpeg_dir = r"C:\ffmpeg\bin"
-    if os.path.isfile(os.path.join(default_ffmpeg_dir, "ffmpeg.exe")):
-        os.environ["PATH"] = os.environ.get("PATH", "") + os.pathsep + default_ffmpeg_dir
-        logger.info(f"Added {default_ffmpeg_dir} to PATH for ffmpeg.")
-
-
 def transcribe_audio(audio_path: str) -> dict:
     """
-    Transcribe an audio file using OpenAI Whisper.
+    Transcribe an audio file with Whisper (run by faster-whisper).
     Returns a dict with 'text' and 'segments'.
     """
-    _ensure_ffmpeg_in_path()
     with _whisper_lock:
         model = get_whisper_model()
-        result = model.transcribe(audio_path, language="en", fp16=False)
+        # Segments come from a generator: read them all while holding the lock.
+        found, info = model.transcribe(audio_path, language="en")
+        segments = [{"start": s.start, "end": s.end, "text": s.text} for s in found]
     return {
-        "text": result.get("text", "").strip(),
-        "segments": result.get("segments", []),
-        "language": result.get("language", "en"),
+        "text": "".join(s["text"] for s in segments).strip(),
+        "segments": segments,
+        "language": info.language,
     }
 
 

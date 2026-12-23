@@ -20,7 +20,6 @@ jobs:
           cache-dependency-path: backend/requirements*.txt
       - name: Install
         run: |
-          pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -r backend/requirements-dev.txt
       - name: Backend tests
         run: python -m pytest backend/tests -q

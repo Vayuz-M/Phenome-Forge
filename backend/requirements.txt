@@ -10,7 +10,5 @@ python-dotenv==1.2.4
 
 # AI / ML
 groq==1.7.0
-openai-whisper==20250625
-# CPU-only machines can save several GB by installing torch first with:
-#   pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
-torch==2.16.0
+# Runs Whisper without PyTorch: about 320 MB of memory with the tiny model
+faster-whisper==1.2.1

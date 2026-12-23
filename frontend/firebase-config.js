@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth }       from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getAnalytics }  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
+import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
 
 const firebaseConfig = {
   apiKey:            "AIzaSyBn7LOZ9GXT1DeyXEsDpUnIJlBhX97Whiw",
@@ -14,4 +14,6 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 export const auth      = getAuth(app);
-export const analytics = getAnalytics(app);
+
+// Analytics is optional: a browser that blocks it must not break sign-in.
+isSupported().then(ok => { if (ok) getAnalytics(app); }).catch(() => {});

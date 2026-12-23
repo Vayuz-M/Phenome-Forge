@@ -1,6 +1,6 @@
 """
 feedback_generator.py
-Generates personalised pronunciation feedback using Groq (LLaMA-3).
+Generates personalised pronunciation feedback using Groq .
 Falls back to rule-based feedback if Groq is unavailable.
 """
 
@@ -10,7 +10,10 @@ from groq import Groq
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
+
 _groq_client = None
+
 
 def get_groq_client():
     global _groq_client
@@ -48,8 +51,6 @@ def generate_ai_feedback(
     word_diff: list,
 ) -> str:
     """Generate AI feedback via Groq. Falls back to rule-based if unavailable."""
-    client = get_groq_client()
-
     missed_words = [d["word"] for d in word_diff if d["status"] == "missed"][:5]
     extra_words  = [d["word"] for d in word_diff if d["status"] == "extra"][:3]
 
@@ -69,20 +70,29 @@ Extra/substituted words: {extra_words if extra_words else 'none'}
 
 Provide detailed pronunciation coaching feedback."""
 
-    if client:
-        try:
+    try:
+        client = get_groq_client()
+        if client:
+            model = os.getenv("GROQ_MODEL") or DEFAULT_GROQ_MODEL
+            # gpt-oss models spend output tokens on reasoning before answering.
+            extra = {"reasoning_effort": "low"} if "gpt-oss" in model else {}
             response = client.chat.completions.create(
-                model="llama-3.1-8b-instant",
+                model=model,
                 messages=[
                     {"role": "system", "content": SYSTEM_PROMPT},
                     {"role": "user",   "content": user_prompt},
                 ],
-                max_tokens=500,
+                max_completion_tokens=1500,
                 temperature=0.7,
+                timeout=20,
+                **extra,
             )
-            return response.choices[0].message.content.strip()
-        except Exception as e:
-            logger.warning(f"Groq API error: {e}. Using rule-based fallback.")
+            content = (response.choices[0].message.content or "").strip()
+            if content:
+                return content
+            logger.warning("Groq returned an empty reply. Using rule-based fallback.")
+    except Exception as e:
+        logger.warning(f"Groq API error: {e}. Using rule-based fallback.")
 
     return _rule_based_feedback(scores, missed_words, spoken, reference)
 

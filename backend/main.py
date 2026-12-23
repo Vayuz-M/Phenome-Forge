@@ -7,15 +7,18 @@ import os
 import sys
 import uuid
 import logging
-import shutil
+import threading
 from pathlib import Path
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 
 BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
@@ -31,7 +34,34 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # ── In-memory session store ───────────────────────────────────────────────────
+# Sessions live in this process only, so run a single worker.
+MAX_SESSIONS = 500
+MAX_REFERENCE_CHARS = 500
+MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "25")) * 1024 * 1024
+
 sessions: dict = {}
+sessions_lock = threading.Lock()
+
+
+def store_session(session_id: str, session: dict) -> None:
+    """Save a session, evicting the oldest ones (and their audio) over the cap."""
+    with sessions_lock:
+        previous = sessions.pop(session_id, None)
+        sessions[session_id] = session
+        evicted = [previous] if previous else []
+        while len(sessions) > MAX_SESSIONS:
+            evicted.append(sessions.pop(next(iter(sessions))))
+    for old in evicted:
+        if old["audio_path"] != session["audio_path"]:
+            Path(old["audio_path"]).unlink(missing_ok=True)
+
+
+def parse_session_id(value: str) -> str:
+    """Session ids become file names, so accept nothing but a UUID."""
+    try:
+        return str(uuid.UUID(value))
+    except ValueError:
+        raise HTTPException(400, "Invalid session id.")
 
 
 # ── Lifespan ──────────────────────────────────────────────────────────────────
@@ -56,12 +86,19 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+limiter = Limiter(key_func=get_remote_address)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# The frontend is served from this same origin, so CORS is opt-in.
+allowed_origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+if allowed_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed_origins,
+        allow_methods=["GET", "POST"],
+        allow_headers=["*"],
+    )
 
 # ── Uploads temp dir ──────────────────────────────────────────────────────────
 UPLOAD_DIR = BASE_DIR / "uploads"
@@ -96,16 +133,19 @@ async def get_reference_sentences():
     }
 
 
+# These two endpoints are plain `def` so FastAPI runs their blocking work in a
+# thread pool; Whisper would otherwise freeze the server for every other user.
 @app.post("/api/record-audio")
-async def record_audio(
+@limiter.limit("30/minute")
+def record_audio(
+    request: Request,
     audio: UploadFile = File(...),
     session_id: str = Form(default=""),
 ):
     """
     Accept a recorded audio file, save it, return a session_id.
     """
-    if not session_id:
-        session_id = str(uuid.uuid4())
+    session_id = parse_session_id(session_id) if session_id else str(uuid.uuid4())
 
     ct = (audio.content_type or "").lower()
     suffix = ".webm"
@@ -115,29 +155,31 @@ async def record_audio(
     elif "mpeg" in ct or "mp3" in ct: suffix = ".mp3"
 
     save_path = UPLOAD_DIR / f"{session_id}{suffix}"
-    with open(save_path, "wb") as f:
-        shutil.copyfileobj(audio.file, f)
-
-    file_size = save_path.stat().st_size
+    data = audio.file.read(MAX_UPLOAD_BYTES + 1)
+    file_size = len(data)
+    if file_size > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "Recording is too large.")
     if file_size < 100:
-        save_path.unlink(missing_ok=True)
         raise HTTPException(400, "Audio file is too small or empty.")
+    save_path.write_bytes(data)
 
-    sessions[session_id] = {
+    store_session(session_id, {
         "audio_path": str(save_path),
         "transcription": None,
         "scores": None,
         "feedback": None,
-    }
+    })
 
     logger.info(f"Audio saved: {save_path} ({file_size} bytes) — session {session_id}")
     return {"session_id": session_id, "file_size": file_size, "status": "received"}
 
 
 @app.post("/api/analyze-pronunciation")
-async def analyze_pronunciation(
+@limiter.limit("20/minute")
+def analyze_pronunciation(
+    request: Request,
     session_id: str = Form(...),
-    reference: str = Form(...),
+    reference: str = Form(..., min_length=1, max_length=MAX_REFERENCE_CHARS),
 ):
     """
     Full pipeline:
@@ -146,10 +188,9 @@ async def analyze_pronunciation(
     3. Generate AI feedback
     Returns complete analysis.
     """
-    if session_id not in sessions:
-        raise HTTPException(404, f"Session '{session_id}' not found. Please record audio first.")
-
-    session = sessions[session_id]
+    session = sessions.get(session_id)
+    if session is None:
+        raise HTTPException(404, "Session not found. Please record audio first.")
     audio_path = session["audio_path"]
 
     if not Path(audio_path).exists():
@@ -162,12 +203,13 @@ async def analyze_pronunciation(
         transcription = transcribe_audio(audio_path)
         spoken_text = transcription["text"]
         segments    = transcription["segments"]
-        logger.info(f"[{session_id}] Transcribed: '{spoken_text[:80]}'")
-    except Exception as e:
-        import traceback
-        logger.error(f"Transcription error: {e}")
-        logger.error(traceback.format_exc())
-        raise HTTPException(500, f"Transcription failed: {str(e)}")
+        logger.info(f"[{session_id}] Transcribed {len(spoken_text)} characters")
+    except Exception:
+        logger.exception(f"[{session_id}] Transcription failed")
+        raise HTTPException(500, "Transcription failed. Please try recording again.")
+    finally:
+        # Voice recordings are personal data: never keep them after use.
+        Path(audio_path).unlink(missing_ok=True)
 
     if not spoken_text:
         return JSONResponse({
@@ -198,12 +240,6 @@ async def analyze_pronunciation(
         "reference": reference,
     })
 
-    # Clean up audio file
-    try:
-        Path(audio_path).unlink(missing_ok=True)
-    except Exception:
-        pass
-
     return {
         "session_id": session_id,
         "spoken_text": spoken_text,
@@ -217,9 +253,9 @@ async def analyze_pronunciation(
 @app.get("/api/score/{session_id}")
 async def get_score(session_id: str):
     """Retrieve cached score for a session."""
-    if session_id not in sessions:
+    s = sessions.get(session_id)
+    if s is None:
         raise HTTPException(404, "Session not found.")
-    s = sessions[session_id]
     if not s.get("scores"):
         raise HTTPException(400, "Analysis not yet complete for this session.")
     return {
@@ -260,4 +296,4 @@ if os.path.isdir(frontend_path):
 # ── Run ────────────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run(app, host=os.getenv("HOST", "127.0.0.1"), port=int(os.getenv("PORT", "8000")))

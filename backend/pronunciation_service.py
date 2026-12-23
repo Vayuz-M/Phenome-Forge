@@ -7,13 +7,15 @@ import os
 import re
 import shutil
 import logging
-import numpy as np
+import threading
 from difflib import SequenceMatcher
-from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
 _whisper_model = None
+# One transcription at a time: the model is shared and is not thread-safe.
+_whisper_lock = threading.Lock()
+
 
 def get_whisper_model():
     global _whisper_model
@@ -52,8 +54,9 @@ def transcribe_audio(audio_path: str) -> dict:
     Returns a dict with 'text' and 'segments'.
     """
     _ensure_ffmpeg_in_path()
-    model = get_whisper_model()
-    result = model.transcribe(audio_path, language="en", fp16=False)
+    with _whisper_lock:
+        model = get_whisper_model()
+        result = model.transcribe(audio_path, language="en", fp16=False)
     return {
         "text": result.get("text", "").strip(),
         "segments": result.get("segments", []),

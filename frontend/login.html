@@ -69,8 +69,7 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
-  signInWithRedirect,
-  getRedirectResult,
+  signInWithPopup,
   sendPasswordResetEmail,
   updateProfile,
   onAuthStateChanged,
@@ -82,21 +81,6 @@ const provider    = new GoogleAuthProvider();
 /* Set while a form is submitting, so the listener below does not navigate away
    before the new user's display name has been saved. */
 let submitting = false;
-
-/* Handle redirect result first (called after Google sends user back) */
-(async () => {
-  try {
-    const result = await getRedirectResult(auth);
-    if (result?.user) {
-      saveSession(result.user);
-      showSuccess(result.user.displayName || result.user.email.split("@")[0]);
-    }
-  } catch (e) {
-    if (e.code && e.code !== "auth/no-current-user") {
-      showError(friendlyError(e));
-    }
-  }
-})();
 
 /* If already signed in skip straight to dashboard */
 onAuthStateChanged(auth, user => {
@@ -144,6 +128,9 @@ function friendlyError(err) {
     "auth/invalid-email":         "Please enter a valid email address.",
     "auth/too-many-requests":     "Too many attempts. Wait a moment and try again.",
     "auth/popup-closed-by-user":  "Sign-in was cancelled.",
+    "auth/cancelled-popup-request": "Sign-in was cancelled.",
+    "auth/popup-blocked":         "Your browser blocked the Google window. Allow popups for this site and try again.",
+    "auth/unauthorized-domain":   "Google sign-in is not set up for this web address yet. Use your email instead.",
     "auth/network-request-failed":"Network error. Check your connection.",
   };
   return map[err.code] || err.message || "An error occurred. Please try again.";
@@ -194,17 +181,21 @@ window.handleRegister = async function() {
   }
 };
 
-/* Google — redirect based, no popup */
-window.handleGoogle = function() {
+/* Google. A popup, because browsers block redirect sign-in when the app and
+   Firebase are on different domains. */
+window.handleGoogle = async function() {
   clearError();
   const btn = document.getElementById("googleBtn");
   btn.disabled = true;
-  btn.lastElementChild.textContent = "Opening Google…";
-  signInWithRedirect(auth, provider).catch(e => {
-    btn.disabled = false;
-    btn.lastElementChild.textContent = "Continue with Google";
+  submitting = true;
+  try {
+    const cred = await signInWithPopup(auth, provider);
+    showSuccess(saveSession(cred.user).name);
+  } catch (e) {
+    submitting = false;
     showError(friendlyError(e));
-  });
+    btn.disabled = false;
+  }
 };
 
 /* Forgot password */

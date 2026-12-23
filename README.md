@@ -12,9 +12,8 @@ A full-stack web application for live pronunciation scoring. Speak into your mic
 - **Word-Level Diff** — See exactly which words you nailed, missed, or substituted
 - **AI Coach Feedback** — Groq LLM generates personalised tips and improvements
 - **Firebase Auth** — Sign in with email/password or Google
-- **Glowing Cursor Trail** — Custom amber cursor with particle sparks
-- **Anti-Gravity Mode** — Google Gravity-inspired physics with draggable elements
-- **Three.js Hero** — Animated neural particle field on the homepage
+- **Simple, accessible interface** — one record button, light and dark themes, works on phones
+- **Lessons** — sentence sets for common sounds, unlocked as you level up
 - **Session History** — Track your scores and streaks within a session
 
 ---
@@ -33,7 +32,7 @@ phoneme-forge/
 │   └── .env.example             # Copy to .env and add your keys
 │
 └── frontend/
-    ├── index.html               # Landing page (Three.js hero)
+    ├── index.html               # Landing page
     ├── login.html               # Firebase auth page
     ├── app.html                 # Main practice room
     ├── firebase-config.js       # Firebase credentials
@@ -41,8 +40,10 @@ phoneme-forge/
     │   └── styles.css           # Full design system
     └── js/
         ├── app.js               # Recording, API calls, score display
-        ├── cursor.js            # Glowing cursor + trail
-        └── antigravity.js       # Physics gravity simulation
+        ├── gamification.js      # XP, levels, badges, lessons, progress page
+        ├── leaderboard.js       # Sample leaderboard
+        ├── auth.js              # Signed-in state
+        └── ui.js                # Theme, messages, escaping
 ```
 
 ---
@@ -182,11 +183,8 @@ curl -X POST http://localhost:8000/api/analyze-pronunciation \
 
 ## 🎨 Design System
 
-- **Aesthetic**: Deep void neural interface — obsidian blacks, electric amber, ice whites
-- **Fonts**: Syne (display) + JetBrains Mono (data/mono) + Outfit (body)
-- **Cursor**: Custom amber glow cursor with particle spark trail (Three.js-free, canvas-based)
-- **Hero BG**: Three.js particle field with neural connection lines and animated voice ring
-- **Anti-Gravity**: Physics simulation — elements fall, bounce, and can be dragged
+- **Look**: calm blue with a warm yellow accent; colours are variables at the top of `styles.css`
+- **Fonts**: Gabarito (headings) + Figtree (text)
 
 ---
 
@@ -235,6 +233,5 @@ WHISPER_MODEL=tiny
 | `python-multipart` | 0.0.37 | File upload handling |
 
 **Frontend CDNs** (no npm needed):
-- Three.js r128 — hero particle animation
-- Google Fonts — Syne + JetBrains Mono + Outfit
+- Google Fonts — Gabarito + Figtree
 - Firebase JS SDK 10.12.2 — authentication

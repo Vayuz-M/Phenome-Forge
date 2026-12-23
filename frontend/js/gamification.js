@@ -1,44 +1,51 @@
 /* ══════════════════════════════════════════════════════════════════════════
    gamification.js — Phoneme Forge
-   XP system, level progression, streak tracking, badges, dashboard init,
-   weak word tracking, score trend chart.
+   XP, levels, streaks, badges, lessons and the progress page.
 ══════════════════════════════════════════════════════════════════════════ */
 
 /* ── XP / LEVEL TABLE ────────────────────────────────────────────────────── */
 const LEVELS = [
-  { level: 1,  xpMin: 0,    xpMax: 50,   title: 'Newcomer',     unlock: 'Basic sentences unlocked' },
-  { level: 2,  xpMin: 50,   xpMax: 120,  title: 'Beginner',     unlock: 'Tongue twisters unlocked' },
-  { level: 3,  xpMin: 120,  xpMax: 250,  title: 'Learner',      unlock: 'R-cluster lessons unlocked' },
-  { level: 4,  xpMin: 250,  xpMax: 450,  title: 'Practitioner', unlock: 'Schwa power lesson unlocked' },
-  { level: 5,  xpMin: 450,  xpMax: 700,  title: 'Intermediate', unlock: 'Advanced phoneme drills' },
-  { level: 6,  xpMin: 700,  xpMax: 1000, title: 'Advanced',     unlock: 'Stress & intonation module' },
-  { level: 7,  xpMin: 1000, xpMax: 1400, title: 'Expert',       unlock: 'Native speaker comparisons' },
-  { level: 8,  xpMin: 1400, xpMax: 1900, title: 'Master',       unlock: 'All content unlocked' },
-  { level: 9,  xpMin: 1900, xpMax: 2500, title: 'Legend',       unlock: 'Prestige badge awarded' },
-  { level: 10, xpMin: 2500, xpMax: 9999, title: 'Grandmaster',  unlock: 'All badges unlocked' },
+  { level: 1,  xpMin: 0,    xpMax: 50,   title: 'Newcomer',     unlock: '' },
+  { level: 2,  xpMin: 50,   xpMax: 120,  title: 'Beginner',     unlock: 'R clusters' },
+  { level: 3,  xpMin: 120,  xpMax: 250,  title: 'Learner',      unlock: 'S, Z, SH and ZH' },
+  { level: 4,  xpMin: 250,  xpMax: 450,  title: 'Practitioner', unlock: 'The quiet vowel' },
+  { level: 5,  xpMin: 450,  xpMax: 700,  title: 'Intermediate', unlock: 'Word stress' },
+  { level: 6,  xpMin: 700,  xpMax: 1000, title: 'Advanced',     unlock: 'Rising and falling' },
+  { level: 7,  xpMin: 1000, xpMax: 1400, title: 'Expert',       unlock: 'Linking words' },
+  { level: 8,  xpMin: 1400, xpMax: 1900, title: 'Master',       unlock: '' },
+  { level: 9,  xpMin: 1900, xpMax: 2500, title: 'Legend',       unlock: '' },
+  { level: 10, xpMin: 2500, xpMax: 9999, title: 'Grandmaster',  unlock: '' },
 ];
 
-const LESSON_TRACK = [
-  { id: 1, title: 'TH Sounds',       desc: 'Voiced & unvoiced TH',        icon: '🔊', minLevel: 1 },
-  { id: 2, title: 'Vowel Stretch',   desc: 'Long vs short vowels',        icon: '🎵', minLevel: 1 },
-  { id: 3, title: 'R Clusters',      desc: 'Consonant clusters with R',   icon: '🔤', minLevel: 2 },
-  { id: 4, title: 'Schwa Power',     desc: 'Unstressed vowel mastery',    icon: '⚡', minLevel: 4 },
-  { id: 5, title: 'Sibilants',       desc: 'S, Z, SH, ZH sounds',        icon: '🌊', minLevel: 3 },
-  { id: 6, title: 'Stress Patterns', desc: 'Word & sentence stress',      icon: '📊', minLevel: 5 },
-  { id: 7, title: 'Intonation',      desc: 'Rising & falling pitch',      icon: '🎤', minLevel: 6 },
-  { id: 8, title: 'Connected Speech',desc: 'Linking & elision',           icon: '🔗', minLevel: 7 },
+const LESSONS = [
+  { id: 'th', title: 'TH sounds', desc: 'Think, then, both', glyph: 'th', minLevel: 1, sentences: [
+    'I think the weather is better in the north.', 'They thanked their father for everything.', 'Three thin thieves thought of another theme.'] },
+  { id: 'vowels', title: 'Long and short vowels', desc: 'Ship or sheep', glyph: 'ee, i', minLevel: 1, sentences: [
+    'The sheep slept in the ship.', 'Please fill the bin with green beans.', 'He feels ill, so he still sits here.'] },
+  { id: 'r', title: 'R clusters', desc: 'Bring, tree, street', glyph: 'r', minLevel: 2, sentences: [
+    'Bring three green crates across the street.', 'The train crossed the bridge in the spring.', 'Fresh bread and fried shrimp taste great.'] },
+  { id: 's', title: 'S, Z, SH and ZH', desc: 'Sea, zoo, shoe, measure', glyph: 's, sh', minLevel: 3, sentences: [
+    'She sells seashells by the seashore.', 'The zoo closes when the sun sets.', 'We usually measure the garage on occasion.'] },
+  { id: 'schwa', title: 'The quiet vowel', desc: 'About, banana, support', glyph: 'a', minLevel: 4, sentences: [
+    'A banana and a tomato are on the table.', 'The problem was about a different animal.', 'Support from the community is essential.'] },
+  { id: 'stress', title: 'Word stress', desc: 'Photo, photographer', glyph: 'PHO-to', minLevel: 5, sentences: [
+    'The photographer took a photograph of the economy class.', 'We record a new record every October.', 'The hotel presented an interesting present.'] },
+  { id: 'intonation', title: 'Rising and falling', desc: 'Questions and answers', glyph: 'Ready?', minLevel: 6, sentences: [
+    'Are you coming with us, or are you staying here?', 'Where did you put my keys?', 'You have finished already, have you?'] },
+  { id: 'linking', title: 'Linking words', desc: 'Pick it up', glyph: 'pick it', minLevel: 7, sentences: [
+    'Pick it up and put it on.', 'An apple and an orange are in it.', 'I want to go out in an hour.'] },
 ];
 
 const BADGES = [
-  { id: 'first_attempt', icon: '🌱', label: 'First Attempt',  desc: 'Completed your first practice', condition: s => s.totalAttempts >= 1 },
-  { id: 'streak_3',      icon: '🔥', label: '3-Day Streak',   desc: 'Practiced 3 days in a row',     condition: s => s.streak >= 3 },
-  { id: 'streak_7',      icon: '⚡', label: 'Week Warrior',   desc: '7-day streak',                  condition: s => s.streak >= 7 },
-  { id: 'score_80',      icon: '🎯', label: 'Sharp Ear',      desc: 'Scored 80+ on any attempt',     condition: s => s.bestScore >= 80 },
-  { id: 'score_95',      icon: '💎', label: 'Near Perfect',   desc: 'Scored 95+ on any attempt',     condition: s => s.bestScore >= 95 },
-  { id: 'level_3',       icon: '🏅', label: 'Level 3',        desc: 'Reached Level 3',               condition: s => s.level >= 3 },
-  { id: 'level_5',       icon: '🏆', label: 'Level 5',        desc: 'Reached Level 5',               condition: s => s.level >= 5 },
-  { id: 'attempts_10',   icon: '💪', label: 'Determined',     desc: '10 practice attempts',          condition: s => s.totalAttempts >= 10 },
-  { id: 'attempts_50',   icon: '🌟', label: 'Dedicated',      desc: '50 practice attempts',          condition: s => s.totalAttempts >= 50 },
+  { id: 'first_attempt', label: 'First Attempt',  desc: 'Completed your first practice', condition: s => s.totalAttempts >= 1 },
+  { id: 'streak_3',      label: '3-Day Streak',   desc: 'Practiced 3 days in a row',     condition: s => s.streak >= 3 },
+  { id: 'streak_7',      label: 'Week Warrior',   desc: '7-day streak',                  condition: s => s.streak >= 7 },
+  { id: 'score_80',      label: 'Sharp Ear',      desc: 'Scored 80+ on any attempt',     condition: s => s.bestScore >= 80 },
+  { id: 'score_95',      label: 'Near Perfect',   desc: 'Scored 95+ on any attempt',     condition: s => s.bestScore >= 95 },
+  { id: 'level_3',       label: 'Level 3',        desc: 'Reached Level 3',               condition: s => s.level >= 3 },
+  { id: 'level_5',       label: 'Level 5',        desc: 'Reached Level 5',               condition: s => s.level >= 5 },
+  { id: 'attempts_10',   label: 'Determined',     desc: '10 practice attempts',          condition: s => s.totalAttempts >= 10 },
+  { id: 'attempts_50',   label: 'Dedicated',      desc: '50 practice attempts',          condition: s => s.totalAttempts >= 50 },
 ];
 
 /* ── STORAGE KEY ─────────────────────────────────────────────────────────── */
@@ -137,9 +144,6 @@ window.PF = {
     saveState(state);
     checkBadges(state);
 
-    // Show XP toast
-    showToast(`+${earned} XP earned!`, 'success');
-
     // Show level up modal if leveled up
     if (newLevel > oldLevel) {
       setTimeout(() => triggerLevelUp(newLevel), 800);
@@ -188,244 +192,60 @@ function checkBadges(state) {
 }
 
 function showBadgeToast(badge) {
-  const old = document.querySelector('.badge-toast');
-  if (old) old.remove();
-  const el = document.createElement('div');
-  el.className = 'badge-toast';
-  el.innerHTML = `<span class="badge-toast-icon">${badge.icon}</span><div><div class="badge-toast-title">Badge Unlocked!</div><div class="badge-toast-label">${badge.label}</div></div>`;
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 3400);
+  showToast(`New badge: ${badge.label}`, 'success');
 }
 
-/* ── LEVEL UP MODAL ──────────────────────────────────────────────────────── */
+/* ── LEVEL UP ────────────────────────────────────────────────────────────── */
 function triggerLevelUp(level) {
-  const overlay = document.getElementById('levelupOverlay');
-  if (!overlay) return;
   const info = LEVELS.find(l => l.level === level);
-  document.getElementById('levelupSub').textContent     = `Welcome to Level ${level} — ${info?.title || ''}`;
-  document.getElementById('levelupUnlocked').textContent = info?.unlock ? '🔓 ' + info.unlock : '';
-  overlay.classList.add('show');
-  createConfetti();
+  const box = document.createElement('dialog');
+  box.innerHTML = `<h2>You reached level</h2><div class="num">${level}</div>
+    <p>${info.unlock ? `New lesson unlocked: <b>${info.unlock}</b>` : `You are now a ${info.title}.`}</p>
+    <form method="dialog"><button class="btn main">Keep going</button></form>`;
+  box.addEventListener('close', () => box.remove());
+  document.body.append(box);
+  box.showModal();
 }
 
-window.closeLevelUp = function() {
-  document.getElementById('levelupOverlay')?.classList.remove('show');
-};
+/* ── PROGRESS PAGE ───────────────────────────────────────────────────────── */
+window.initDashboard = function () {
+  const state = window.PF.getStats();
+  const ld = getLevelData(state.xp);
+  const set = (id, value) => { document.getElementById(id).textContent = value; };
+  const fill = (id, html) => { if (html) document.getElementById(id).innerHTML = html; };
 
-function createConfetti() {
-  const burst = document.getElementById('levelupBurst');
-  if (!burst) return;
-  burst.innerHTML = '';
-  const colors = ['#a78bfa','#f472b6','#34d399','#fbbf24','#60a5fa','#f87171'];
-  for (let i = 0; i < 36; i++) {
-    const d = document.createElement('div');
-    d.className = 'confetti-piece';
-    d.style.cssText = `
-      left:${40+Math.random()*20}%;
-      background:${colors[i%colors.length]};
-      animation-delay:${Math.random()*0.4}s;
-      animation-duration:${0.8+Math.random()*0.6}s;
-      width:${6+Math.random()*6}px;
-      height:${6+Math.random()*6}px;
-      border-radius:${Math.random()>0.5?'50%':'2px'};
-    `;
-    burst.appendChild(d);
-  }
-}
+  set('level', ld.level);
+  set('levelTitle', ld.info.title);
+  set('levelNext', ld.next ? `${ld.xpToNext} XP to level ${ld.next.level}` : 'Top level reached');
+  document.getElementById('levelBar').style.width = ld.pct + '%';
 
-/* ── DASHBOARD INIT ──────────────────────────────────────────────────────── */
-window.initDashboard = function() {
-  const state = loadState();
-  const ld    = getLevelData(state.xp);
-
-  // Level card
-  document.getElementById('dashLevel').textContent = ld.level;
-  document.getElementById('dashXP').textContent    = state.xp;
-  document.getElementById('dashXPNext').textContent = ld.info.xpMax;
-  document.getElementById('dashXPBar').style.width  = ld.pct + '%';
-  document.getElementById('dashNextLabel').textContent =
-    ld.next ? `${ld.xpToNext} XP to Level ${ld.next.level}` : 'Max level reached!';
-  document.getElementById('levelRingPct').textContent = ld.pct + '%';
-
-  // Ring animation
-  const circle = document.getElementById('levelRingCircle');
-  if (circle) {
-    const circ = 2 * Math.PI * 24;
-    setTimeout(() => {
-      circle.style.strokeDashoffset = circ - (circ * ld.pct / 100);
-    }, 300);
-  }
-
-  // Streak
-  const streak = currentStreak(state);
-  document.getElementById('dashStreak').textContent = streak;
-  renderStreakDots(streak);
-
-  // Stats
-  document.getElementById('statAccuracy').textContent  = state.avgAccuracy ? state.avgAccuracy + '%' : '—';
-  document.getElementById('statAttempts').textContent  = state.totalAttempts;
-  document.getElementById('statBest').textContent      = state.bestScore || '—';
-  document.getElementById('statWeekXP').textContent    = currentWeekXP(state);
-
-  // Lesson track
-  renderLessonTrack(ld.level);
-
-  // Weak words
-  renderWeakWords(state.weakWords);
-
-  // Activity
-  renderActivity(state.scores);
-
-  // Trend chart
-  renderTrend(state.scores);
-
-  // Badges
-  renderBadges(state.earnedBadges);
-};
-
-function renderStreakDots(streak) {
-  const el = document.getElementById('streakDots');
-  if (!el) return;
+  set('streak', `${state.streak} day${state.streak === 1 ? '' : 's'} in a row`);
   // Last seven days, ending on the most recent practice day
-  const names  = ['S','M','T','W','T','F','S'];
-  const end    = new Date(loadState().lastPracticeDate || Date.now()).getDay();
-  const filled = Math.min(streak, 7);
-  el.innerHTML = Array.from({ length: 7 }, (_, i) => {
-    const d = names[(end + 1 + i) % 7];
-    return `<div class="streak-dot ${i >= 7 - filled ? 'filled' : ''}" title="${d}">${d}</div>`;
-  }).join('');
-}
+  const end = new Date(state.lastPracticeDate || Date.now()).getDay();
+  fill('days', Array.from({ length: 7 }, (_, i) =>
+    `<li class="${i >= 7 - Math.min(state.streak, 7) ? 'on' : ''}">${'SMTWTFS'[(end + 1 + i) % 7]}</li>`).join(''));
 
-function renderLessonTrack(userLevel) {
-  const el = document.getElementById('lessonTrack');
-  if (!el) return;
-  el.innerHTML = LESSON_TRACK.map(lesson => {
-    const locked = lesson.minLevel > userLevel;
-    return `
-      <div class="lesson-node ${locked ? 'locked' : ''}" onclick="${locked ? '' : `window.location.href='app.html'`}" title="${locked ? 'Unlocks at Level '+lesson.minLevel : lesson.desc}">
-        <div class="lesson-node-icon">${locked ? '🔒' : lesson.icon}</div>
-        <div class="lesson-node-title">${lesson.title}</div>
-        ${locked ? `<div class="lesson-node-lock">Level ${lesson.minLevel}</div>` : ''}
-      </div>`;
-  }).join('<div class="lesson-connector"></div>');
-}
+  set('statAvg', state.totalAttempts ? state.avgAccuracy : '–');
+  set('statBest', state.totalAttempts ? state.bestScore : '–');
+  set('statAttempts', state.totalAttempts);
+  set('statWeek', state.weekXP);
 
-function renderWeakWords(weakWords) {
-  const el = document.getElementById('weakWordsList');
-  if (!el) return;
-  const sorted = Object.entries(weakWords).sort((a,b) => b[1]-a[1]).slice(0, 8);
-  if (!sorted.length) return;
-  const max = sorted[0][1];
-  el.innerHTML = sorted.map(([word, count]) => `
-    <div class="weak-word-row">
-      <span class="weak-word-text">${word.replace(/[&<>"]/g, '')}</span>
-      <div class="weak-word-bar-wrap">
-        <div class="weak-word-bar" style="width:${Math.round(count/max*100)}%"></div>
-      </div>
-      <span class="weak-word-count">${count}x</span>
-    </div>`).join('');
-}
+  fill('trend', state.scores.slice(-14).map(n =>
+    `<li style="height:${n * .86}%"><span>${n}</span></li>`).join(''));
+  document.getElementById('trendEmpty').hidden = state.scores.length > 0;
+  document.getElementById('trend').hidden = !state.scores.length;
 
-function renderActivity(scores) {
-  const el = document.getElementById('activityList');
-  if (!el) return;
-  const recent = scores.slice(-6).reverse();
-  if (!recent.length) return;
-  el.innerHTML = recent.map((s, i) => {
-    const icon = s >= 85 ? '🎯' : s >= 65 ? '📈' : '💪';
-    const col  = s >= 85 ? 'var(--green)' : s >= 65 ? 'var(--amber)' : 'var(--red)';
-    return `
-      <div class="activity-item">
-        <span>${icon}</span>
-        <span style="flex:1;font-size:0.82rem;">Practice #${scores.length - i}</span>
-        <span style="font-family:'JetBrains Mono',monospace;font-size:0.88rem;font-weight:600;color:${col}">${s}/100</span>
-      </div>`;
-  }).join('');
-}
+  const weak = Object.entries(state.weakWords).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  fill('weak', weak.map(([word, n]) => `<li><span>${escapeHtml(word)}</span><span>missed ${n}×</span>
+    <div class="bar"><i style="width:${n / weak[0][1] * 100}%"></i></div></li>`).join(''));
 
-function renderBadges(earnedIds) {
-  const el = document.getElementById('profileBadges');
-  if (!el) return;
-  const earned = BADGES.filter(b => earnedIds.includes(b.id));
-  el.innerHTML = earned.map(b =>
-    `<span class="profile-badge" title="${b.label}: ${b.desc}">${b.icon}</span>`
-  ).join('');
-}
+  fill('lessons', LESSONS.map(l => {
+    const text = `<span class="glyph" aria-hidden="true">${l.glyph}</span><h3>${l.title}</h3>`;
+    return l.minLevel > ld.level
+      ? `<div class="lesson locked">${text}<span class="small">Unlocks at level ${l.minLevel}</span></div>`
+      : `<a class="lesson" href="app.html?lesson=${l.id}">${text}<span class="small">${l.desc}</span></a>`;
+  }).join(''));
 
-/* ── TREND CHART ─────────────────────────────────────────────────────────── */
-function renderTrend(scores) {
-  const canvas = document.getElementById('trendCanvas');
-  const empty  = document.getElementById('trendEmpty');
-  if (!canvas) return;
-  if (scores.length < 3) {
-    canvas.style.display = 'none';
-    if (empty) empty.style.display = 'block';
-    return;
-  }
-  if (empty) empty.style.display = 'none';
-  canvas.style.display = 'block';
-
-  const data = scores.slice(-20);
-  const ctx  = canvas.getContext('2d');
-  const W    = canvas.clientWidth || 600;
-  const H    = canvas.clientHeight || 100;
-  canvas.width  = W;
-  canvas.height = H;
-
-  const pad  = 20;
-  const minV = 0, maxV = 100;
-  const xStep = (W - pad*2) / Math.max(data.length - 1, 1);
-
-  const pts = data.map((v, i) => ({
-    x: pad + i * xStep,
-    y: H - pad - ((v - minV) / (maxV - minV)) * (H - pad*2)
-  }));
-
-  // gradient fill
-  const grad = ctx.createLinearGradient(0, 0, 0, H);
-  grad.addColorStop(0, 'rgba(167,139,250,0.3)');
-  grad.addColorStop(1, 'rgba(167,139,250,0)');
-
-  ctx.beginPath();
-  ctx.moveTo(pts[0].x, H);
-  pts.forEach(p => ctx.lineTo(p.x, p.y));
-  ctx.lineTo(pts[pts.length-1].x, H);
-  ctx.closePath();
-  ctx.fillStyle = grad;
-  ctx.fill();
-
-  // line
-  ctx.beginPath();
-  pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
-  ctx.strokeStyle = '#a78bfa';
-  ctx.lineWidth   = 2.5;
-  ctx.lineJoin    = 'round';
-  ctx.stroke();
-
-  // dots
-  pts.forEach(p => {
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, 4, 0, Math.PI*2);
-    ctx.fillStyle = '#a78bfa';
-    ctx.fill();
-  });
-}
-
-/* ── APP.JS INTEGRATION — call after displayResults ─────────────────────── */
-window.pfAwardAfterAttempt = function(score, wordDiff) {
-  if (window.PF) return window.PF.awardXP(score, wordDiff);
-  return null;
+  fill('badges', BADGES.map(b => `<li class="${state.earnedBadges.includes(b.id) ? 'on' : ''}">
+    <b>${b.label}</b><span class="small">${b.desc}${state.earnedBadges.includes(b.id) ? '' : ' (not yet)'}</span></li>`).join(''));
 };
-
-/* ── showToast fallback ──────────────────────────────────────────────────── */
-if (typeof showToast === 'undefined') {
-  window.showToast = function(msg, type='') {
-    const old = document.querySelector('.toast');
-    if (old) old.remove();
-    const t = document.createElement('div');
-    t.className   = 'toast ' + type;
-    t.textContent = msg;
-    document.body.appendChild(t);
-    setTimeout(() => t.remove(), 2800);
-  };
-}

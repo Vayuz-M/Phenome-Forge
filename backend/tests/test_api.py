@@ -117,3 +117,24 @@ def test_pages_are_served(client):
 def test_perfect_match_scores_100():
     sim = ps.calculate_similarity("Hello, world!", "hello world")
     assert ps.calculate_pronunciation_score(sim, [])["total"] == 100
+
+
+@pytest.mark.parametrize("reference, spoken", [
+    ("I don’t know", "I don't know."),
+    ("I have three cats", "I have 3 cats"),
+    ("She is twenty-five", "She is 25."),
+])
+def test_same_words_written_differently_score_100(reference, spoken):
+    sim = ps.calculate_similarity(reference, spoken)
+    assert ps.calculate_pronunciation_score(sim, [])["total"] == 100
+    diff = ps.word_diff(reference, spoken)
+    assert {d["status"] for d in diff} == {"correct"}
+    assert len(diff) == len(reference.split())
+
+
+def test_different_numbers_are_still_marked():
+    assert {"word": "three", "status": "missed"} in ps.word_diff("I have three cats", "I have 4 cats")
+
+
+def test_security_headers(client):
+    assert client.get("/").headers["X-Frame-Options"] == "DENY"
